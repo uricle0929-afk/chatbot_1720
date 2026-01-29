@@ -1,0 +1,16 @@
+{
+  "name": "news-chatbot",
+  "version": "1.0.0",
+  "description": "뉴스 요약 챗봇 - Google News + Gemini AI",
+  "type": "commonjs",
+  "scripts": {
+    "dev": "vercel dev",
+    "build": "echo 'No build needed - static site'",
+    "deploy": "vercel --prod"
+  },
+  "dependencies": {},
+  "devDependencies": {},
+  "engines": {
+    "node": "20.x"
+  }
+}

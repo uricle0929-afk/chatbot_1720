@@ -1,0 +1,52 @@
+========================================
+GitHub 웹 업로드 가이드 (설치 0개)
+========================================
+
+1단계: GitHub 저장소 열기
+--------------------------
+브라우저에서 이 링크를 엽니다:
+https://github.com/uricle0929-afk/chatbot_1650
+
+2단계: 파일 업로드
+--------------------------
+1. 페이지 오른쪽 위의 "Add file" 버튼 클릭
+2. "Upload files" 선택
+3. 아래 파일들을 드래그 앤 드롭:
+
+필수 업로드 파일 (루트):
+   ✅ index.html
+   ✅ package.json
+   ✅ vercel.json
+   ✅ .gitignore
+   ✅ .vercelignore
+   ✅ README.md
+   ✅ DEPLOY.md
+
+필수 업로드 파일 (api 폴더):
+   ✅ api/chat.js
+   ✅ api/summarize.js
+
+선택 업로드 (참고용):
+   - app.py (Python 버전, 배포 시 무시됨)
+   - requirements.txt (Python 버전, 배포 시 무시됨)
+   - static/index.html (백업용, 배포 시 무시됨)
+
+3단계: 커밋
+--------------------------
+1. 페이지 아래로 스크롤
+2. 커밋 메시지 입력:
+   "Initial commit: 뉴스 요약 챗봇 with Gemini API"
+3. 녹색 "Commit changes" 버튼 클릭
+
+4단계: Vercel 자동 배포
+--------------------------
+1. Vercel에 로그인: https://vercel.com
+2. 프로젝트에 자동으로 배포 시작됨
+3. Settings → Environment Variables에서
+   GEMINI_API_KEY 설정 확인!
+
+========================================
+완료! 
+========================================
+
+파일 위치: c:\Users\admin\Desktop\Chatbot\

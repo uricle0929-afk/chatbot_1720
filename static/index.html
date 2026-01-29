@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>뉴스 요약 챗봇</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0c0c0f;
+      --bg-soft: #12121a;
+      --surface: #16161d;
+      --surface-hover: #1c1c24;
+      --border: #252530;
+      --border-light: #2e2e3a;
+      --primary: #6366f1;
+      --primary-hover: #5558e3;
+      --primary-soft: rgba(99, 102, 241, 0.12);
+      --text: #ffffff;
+      --text-secondary: #e8e8ec;
+      --text-muted: #9ca3af;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.12);
+      --overview: #94a3b8;
+      --error: #f87171;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
+      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.15);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Noto Sans KR", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 16px;
+      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 40px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .container { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 20px; }
+    .header { text-align: center; margin-bottom: 4px; }
+    .header h1 { font-size: 2rem; font-weight: 700; color: var(--text); letter-spacing: -0.02em; line-height: 1.3; }
+    .header .subtitle { color: var(--text-muted); font-size: 0.875rem; margin-top: 8px; line-height: 1.5; }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .search-wrap {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 6px;
+      box-shadow: var(--shadow-sm);
+    }
+    .search-wrap input {
+      flex: 1;
+      min-width: 0;
+      padding: 11px 14px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: var(--bg-soft);
+      color: var(--text);
+      font-size: 1rem;
+      font-family: inherit;
+    }
+    .search-wrap input::placeholder { color: var(--text-muted); }
+    .search-wrap input:focus { outline: none; background: var(--surface-hover); }
+    .search-wrap .btn { padding: 10px 18px; border-radius: var(--radius-sm); white-space: nowrap; }
+    .btn {
+      padding: 10px 18px;
+      border-radius: var(--radius-sm);
+      border: none;
+      font-size: 0.9375rem;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn-outline {
+      background: var(--surface);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+    .btn-outline:hover { background: var(--surface-hover); color: var(--accent); border-color: var(--border-light); }
+    .saved-wrap { position: relative; }
+    .chat-area {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      min-height: 400px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .messages::-webkit-scrollbar { width: 6px; }
+    .messages::-webkit-scrollbar-track { background: transparent; }
+    .messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    .msg {
+      max-width: 88%;
+      padding: 14px 18px;
+      border-radius: var(--radius);
+      font-size: 1rem;
+      line-height: 1.65;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: var(--primary);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.bot {
+      align-self: flex-start;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+    .msg.bot .overview {
+      color: var(--overview);
+      font-weight: 500;
+      font-size: 0.9375rem;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      line-height: 1.6;
+    }
+    .news-list { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+    .news-item {
+      background: var(--surface-hover);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      border-left: 4px solid var(--primary);
+    }
+    .news-item .news-num {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--primary);
+      background: var(--primary-soft);
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-bottom: 10px;
+    }
+    .news-item .title {
+      font-weight: 600;
+      font-size: 1rem;
+      line-height: 1.45;
+      margin-bottom: 12px;
+    }
+    .news-item .title a { color: var(--text); text-decoration: none; }
+    .news-item .title a:hover { color: var(--accent); text-decoration: underline; }
+    .news-item .summary-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+    }
+    .news-item .summary {
+      font-size: 0.9375rem;
+      color: var(--text-secondary);
+      line-height: 1.65;
+      margin-bottom: 10px;
+    }
+    .news-item .meta { font-size: 0.75rem; color: var(--text-muted); }
+    .input-row {
+      display: flex;
+      gap: 8px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-soft);
+    }
+    .input-row input {
+      flex: 1;
+      min-width: 0;
+      padding: 11px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 1rem;
+      font-family: inherit;
+    }
+    .input-row input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
+    .input-row input::placeholder { color: var(--text-muted); }
+    #chatInput { display: none; }
+    #chatInput.visible { display: flex; }
+    .loading { display: inline-flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: 0.875rem; }
+    .loading::after {
+      content: "";
+      width: 16px;
+      height: 16px;
+      border: 2px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .error { color: var(--error); font-size: 0.875rem; }
+    .welcome {
+      text-align: center;
+      color: var(--text-secondary);
+      padding: 56px 28px;
+      font-size: 1rem;
+      line-height: 1.7;
+    }
+    .welcome .chat-mode-hint { display: block; margin-top: 12px; font-size: 0.875rem; color: var(--text-muted); }
+    .saved-list {
+      position: absolute;
+      top: 100%;
+      right: 0;
+      margin-top: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      max-height: 260px;
+      overflow-y: auto;
+      min-width: 200px;
+      z-index: 20;
+      box-shadow: var(--shadow);
+    }
+    .saved-list::-webkit-scrollbar { width: 6px; }
+    .saved-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    .saved-item {
+      padding: 10px 14px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.875rem;
+      transition: background 0.15s;
+    }
+    .saved-item:last-child { border-bottom: none; }
+    .saved-item:hover { background: var(--surface-hover); }
+    .saved-item .date { font-size: 0.6875rem; color: var(--text-muted); margin-top: 4px; }
+    .empty-saved { padding: 20px; color: var(--text-muted); font-size: 0.875rem; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <h1>뉴스 요약 챗봇</h1>
+      <p class="subtitle">키워드로 뉴스 10건 검색 · Gemini 요약 · 저장 · 대화</p>
+    </header>
+    <div class="toolbar">
+      <div class="search-wrap">
+        <input type="text" id="keyword" placeholder="키워드 입력..." autocomplete="off">
+        <button type="button" class="btn btn-primary" id="sendBtn">검색</button>
+      </div>
+      <div class="saved-wrap">
+        <button type="button" class="btn btn-outline" id="savedBtn">저장 목록</button>
+        <div class="saved-list" id="savedList" style="display: none;"></div>
+      </div>
+    </div>
+    <div class="chat-area">
+      <div class="messages" id="messages">
+        <div class="welcome" id="welcome">
+          검색할 키워드를 입력하세요.<br>
+          <span class="chat-mode-hint">예: 인공지능, 삼성전자, 부동산 · 뉴스 수집 후 아래에서 질문할 수 있습니다.</span>
+        </div>
+      </div>
+      <div class="input-row" id="chatInput">
+        <input type="text" id="chatQuestion" placeholder="수집한 뉴스에 대해 질문하세요" autocomplete="off">
+        <button type="button" class="btn btn-primary" id="chatSendBtn">질문</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    var messagesEl = document.getElementById("messages");
+    var welcomeEl = document.getElementById("welcome");
+    var keywordInput = document.getElementById("keyword");
+    var sendBtn = document.getElementById("sendBtn");
+
+    function addMessage(content, isUser) {
+      welcomeEl.style.display = "none";
+      var div = document.createElement("div");
+      div.className = "msg " + (isUser ? "user" : "bot");
+      div.innerHTML = content;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+    function addLoading() {
+      var div = document.createElement("div");
+      div.className = "msg bot";
+      div.id = "loading-msg";
+      div.innerHTML = "<span class=\"loading\">뉴스 검색 중...</span>";
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+    function removeLoading() { var el = document.getElementById("loading-msg"); if (el) el.remove(); }
+    function escapeHtml(s) { var div = document.createElement("div"); div.textContent = s; return div.innerHTML; }
+    function renderNews(data) {
+      var html = "<div class=\"overview\">" + escapeHtml(data.overview) + "</div><ul class=\"news-list\">";
+      (data.news || []).forEach(function (n, i) {
+        html += "<li class=\"news-item\">";
+        html += "<span class=\"news-num\">" + (i + 1) + "번</span>";
+        html += "<div class=\"title\"><a href=\"" + escapeHtml(n.link) + "\" target=\"_blank\" rel=\"noopener\">" + escapeHtml(n.title) + "</a></div>";
+        html += "<div class=\"summary-label\">요약</div>";
+        html += "<div class=\"summary\">" + escapeHtml(n.summary) + "</div>";
+        if (n.published) html += "<div class=\"meta\">" + escapeHtml(n.published) + "</div>";
+        html += "</li>";
+      });
+      return html + "</ul>";
+    }
+    function stripHtml(html) {
+      if (!html) return "";
+      var div = document.createElement("div");
+      div.innerHTML = html;
+      return (div.textContent || div.innerText || "").trim().replace(/\s+/g, " ");
+    }
+    function makeShortSummary(text, maxLen) {
+      if (!text || !text.trim()) return "(요약 없음)";
+      maxLen = maxLen || 150;
+      var s = text.trim().replace(/\s+/g, " ");
+      var match = s.match(/^[^.!?]*[.!?]|^[^.!?]{1,200}/);
+      var first = match ? match[0].trim() : s.slice(0, maxLen);
+      if (first.length > maxLen) first = first.slice(0, maxLen - 1) + "…";
+      return first || "(요약 없음)";
+    }
+    function getRssUrl(keyword) {
+      return "https://news.google.com/rss/search?q=" + encodeURIComponent(keyword) + "&hl=ko&gl=KR&ceid=KR:ko";
+    }
+    var currentNewsData = null;
+    var STORAGE_KEY = "news_chatbot_history";
+    var MAX_SAVED = 50;
+    function saveToHistory(data) {
+      try {
+        var list = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        var newsForSave = (data.news || []).map(function (n) { return { title: n.title, link: n.link, published: n.published, summary: n.summary }; });
+        list.unshift({ id: Date.now(), keyword: data.keyword, date: new Date().toISOString(), news: newsForSave, overview: data.overview });
+        if (list.length > MAX_SAVED) list = list.slice(0, MAX_SAVED);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      } catch (e) {}
+    }
+    function loadHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      } catch (e) { return []; }
+    }
+    function renderSavedList() {
+      var list = loadHistory();
+      var el = document.getElementById("savedList");
+      el.style.display = "block";
+      el.innerHTML = "";
+      if (!list.length) {
+        el.innerHTML = "<div class=\"empty-saved\">저장된 검색이 없습니다.</div>";
+        return;
+      }
+      list.forEach(function (item) {
+        var div = document.createElement("div");
+        div.className = "saved-item";
+        div.innerHTML = "<span>" + escapeHtml(item.keyword) + "</span><div class=\"date\">" + escapeHtml(new Date(item.date).toLocaleString("ko-KR")) + " · " + (item.news ? item.news.length : 0) + "건</div>";
+        div.onclick = function () {
+          currentNewsData = { keyword: item.keyword, overview: item.overview, news: item.news || [], count: (item.news || []).length };
+          addMessage(renderNews(currentNewsData), false);
+          document.getElementById("chatInput").classList.add("visible");
+          el.style.display = "none";
+        };
+        el.appendChild(div);
+      });
+    }
+    function fetchNews(keyword) {
+      var rssUrl = getRssUrl(keyword);
+      var proxyUrl = "https://api.allorigins.win/raw?url=" + encodeURIComponent(rssUrl);
+      return fetch(proxyUrl).then(function (r) { return r.text(); }).then(function (xmlText) {
+        var parser = new DOMParser();
+        var doc = parser.parseFromString(xmlText, "text/xml");
+        var items = doc.querySelectorAll("item");
+        var news = [];
+        var max = Math.min(10, items.length);
+        for (var i = 0; i < max; i++) {
+          var item = items[i];
+          var title = (item.querySelector("title") && item.querySelector("title").textContent) ? item.querySelector("title").textContent.trim() : "";
+          var link = (item.querySelector("link") && item.querySelector("link").textContent) ? item.querySelector("link").textContent.trim() : "";
+          var pubDate = (item.querySelector("pubDate") && item.querySelector("pubDate").textContent) ? item.querySelector("pubDate").textContent.trim() : "";
+          var descEl = item.querySelector("description");
+          var rawDesc = descEl ? stripHtml(descEl.textContent || "") : "";
+          var summary = makeShortSummary(rawDesc, 180);
+          news.push({ title: title, link: link, published: pubDate, rawDesc: rawDesc, summary: summary });
+        }
+        var overview = "'" + keyword + "' 관련 뉴스 " + news.length + "건을 찾았습니다. ";
+        if (news.length > 0) {
+          overview += "주요 헤드라인: " + news.slice(0, 5).map(function (n) { return n.title; }).join(" | ");
+          if (news.length > 5) overview += " ...";
+        }
+        return { ok: true, keyword: keyword, overview: overview, news: news, count: news.length };
+      });
+    }
+    function callSummarizeApi(news) {
+      return fetch("/api/summarize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ news: news })
+      }).then(function (r) { return r.json(); });
+    }
+    function callChatApi(message, newsContext) {
+      return fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: message, newsContext: newsContext })
+      }).then(function (r) { return r.json(); });
+    }
+    function answerQuestion(q) {
+      if (!currentNewsData || !currentNewsData.news || !currentNewsData.news.length) return "아직 수집된 뉴스가 없어요. 먼저 키워드로 뉴스를 검색해 주세요.";
+      var text = (q || "").trim().toLowerCase();
+      var num = text.match(/(\d+)\s*번|(\d+)\s*번째|(\d+)\s*개/);
+      var n = num ? parseInt(num[1] || num[2] || num[3], 10) : 0;
+      if (text.indexOf("몇 개") !== -1 || text === "개수" || text === "몇건") return "현재 수집된 뉴스는 " + currentNewsData.news.length + "건이에요.";
+      if (text.indexOf("키워드") !== -1 || text.indexOf("검색어") !== -1) return "검색 키워드는 \"" + currentNewsData.keyword + "\"예요.";
+      if (text.indexOf("요약") !== -1 && (text.indexOf("전체") !== -1 || text.indexOf("한번에") !== -1 || text.length < 10)) return currentNewsData.overview;
+      if (n >= 1 && n <= currentNewsData.news.length) {
+        var idx = n - 1;
+        var item = currentNewsData.news[idx];
+        return "[" + n + "번] " + item.title + "\n\n요약: " + item.summary + (item.link ? "\n\n링크: " + item.link : "");
+      }
+      if (text.indexOf("첫") === 0 || text === "1번") { var i = currentNewsData.news[0]; return "[1번] " + i.title + "\n\n요약: " + i.summary; }
+      if (text.indexOf("마지막") !== -1 || text.indexOf("끝") !== -1) { var last = currentNewsData.news[currentNewsData.news.length - 1]; return "[" + currentNewsData.news.length + "번] " + last.title + "\n\n요약: " + last.summary; }
+      if (text.indexOf("목록") !== -1 || text === "리스트") {
+        var lines = currentNewsData.news.map(function (n, i) { return (i + 1) + ". " + n.title; });
+        return "수집 뉴스 목록:\n\n" + lines.join("\n");
+      }
+      return "수집된 뉴스 기준으로 답변드릴게요. 예: \"1번 뉴스\", \"몇 개\", \"키워드\", \"전체 요약\", \"목록\" 등으로 질문해 보세요.";
+    }
+    function doSearch() {
+      var keyword = keywordInput.value.trim();
+      if (!keyword) return;
+      addMessage(escapeHtml(keyword), true);
+      keywordInput.value = "";
+      addLoading();
+      sendBtn.disabled = true;
+      fetchNews(keyword)
+        .then(function (data) {
+          removeLoading();
+          sendBtn.disabled = false;
+          if (data.ok && data.news && data.news.length > 0) {
+            var loadingDiv = document.createElement("div");
+            loadingDiv.className = "msg bot";
+            loadingDiv.id = "loading-msg";
+            loadingDiv.innerHTML = "<span class=\"loading\">요약 생성 중...</span>";
+            messagesEl.appendChild(loadingDiv);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+            callSummarizeApi(data.news).then(function (apiRes) {
+              removeLoading();
+              if (apiRes.ok && apiRes.news && apiRes.news.length) data.news = apiRes.news;
+              currentNewsData = data;
+              saveToHistory(data);
+              addMessage(renderNews(data), false);
+              document.getElementById("chatInput").classList.add("visible");
+            }).catch(function () {
+              removeLoading();
+              currentNewsData = data;
+              saveToHistory(data);
+              addMessage(renderNews(data), false);
+              document.getElementById("chatInput").classList.add("visible");
+            });
+          } else if (data.ok) {
+            addMessage("<span class=\"error\">해당 키워드로 뉴스를 찾지 못했습니다.</span>", false);
+          } else {
+            addMessage("<span class=\"error\">" + escapeHtml(data.error || "오류가 발생했습니다.") + "</span>", false);
+          }
+        })
+        .catch(function (err) {
+          removeLoading();
+          sendBtn.disabled = false;
+          addMessage("<span class=\"error\">연결 오류: " + escapeHtml(err.message) + ". CORS 프록시가 불안정할 수 있습니다. 잠시 후 다시 시도해 주세요.</span>", false);
+        });
+    }
+    function doChat() {
+      var input = document.getElementById("chatQuestion");
+      var q = (input && input.value) ? input.value.trim() : "";
+      if (!q) return;
+      addMessage(escapeHtml(q), true);
+      input.value = "";
+      if (!currentNewsData || !currentNewsData.news || !currentNewsData.news.length) {
+        addMessage(escapeHtml("아직 수집된 뉴스가 없어요. 먼저 키워드로 뉴스를 검색해 주세요."), false);
+        return;
+      }
+      callChatApi(q, currentNewsData).then(function (apiRes) {
+        var reply = apiRes.ok && apiRes.reply ? apiRes.reply : (apiRes.error || "답변을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
+        addMessage(escapeHtml(reply).replace(/\n/g, "<br>"), false);
+      }).catch(function () {
+        var reply = answerQuestion(q);
+        addMessage(escapeHtml(reply).replace(/\n/g, "<br>"), false);
+      });
+    }
+    sendBtn.addEventListener("click", doSearch);
+    keywordInput.addEventListener("keydown", function (e) { if (e.key === "Enter") doSearch(); });
+    document.getElementById("savedBtn").addEventListener("click", function () {
+      var list = document.getElementById("savedList");
+      if (list.style.display === "block") { list.style.display = "none"; return; }
+      renderSavedList();
+    });
+    document.addEventListener("click", function (e) {
+      if (!document.getElementById("savedList").contains(e.target) && e.target.id !== "savedBtn") document.getElementById("savedList").style.display = "none";
+    });
+    document.getElementById("chatSendBtn").addEventListener("click", doChat);
+    var chatInput = document.getElementById("chatQuestion");
+    if (chatInput) chatInput.addEventListener("keydown", function (e) { if (e.key === "Enter") doChat(); });
+  </script>
+</body>
+</html>
